@@ -1,0 +1,6 @@
+{
+  "name": "김해한일여고 실습실 예약 관리 시스템",
+  "description": "김해한일여자고등학교 실습실 정규 수업 시간표 연동 및 교시별 실습실 예약 관리 시스템",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
