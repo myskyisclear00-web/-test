@@ -51,6 +51,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
   onViewReservationDetail
 }) => {
   const [viewMode, setViewMode] = useState<'weekly' | 'daily'>('weekly');
+  const [includeWeekend, setIncludeWeekend] = useState<boolean>(true);
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [anchorDate, setAnchorDate] = useState<Date>(new Date());
   const [selectedDailyDate, setSelectedDailyDate] = useState<string>(getTodayDateStr());
@@ -76,8 +77,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
   } | null>(null);
 
   const currentLab = labs.find(l => l.id === selectedLabId) || labs[0];
-  // Strictly Monday..Friday (5 days, excluding weekends)
-  const weekDates = getWeekDates(anchorDate, false, false);
+  const weekDates = getWeekDates(anchorDate, includeWeekend, includeWeekend);
 
   const filteredLabs = categoryFilter === 'all'
     ? labs

@@ -236,8 +236,8 @@ export interface WeekDateItem {
   holidayName?: string;
 }
 
-/** Get Monday through Friday (5 days) dates for a week given any anchor date */
-export function getWeekDates(anchorDate: Date, includeSaturday = false, includeSunday = false): WeekDateItem[] {
+/** Get Monday through Friday (or Saturday/Sunday) dates for a week given any anchor date */
+export function getWeekDates(anchorDate: Date, includeSaturday = true, includeSunday = false): WeekDateItem[] {
   const current = new Date(anchorDate);
   const day = current.getDay();
   // Calculate distance to Monday
@@ -246,7 +246,7 @@ export function getWeekDates(anchorDate: Date, includeSaturday = false, includeS
   monday.setDate(current.getDate() + diffToMonday);
 
   const todayStr = getTodayDateStr();
-  const count = includeSunday ? 7 : includeSaturday ? 6 : 5; // Default Mon..Fri (5 days)
+  const count = includeSunday ? 7 : includeSaturday ? 6 : 5; // Mon..Sun, Mon..Sat or Mon..Fri
   const result: WeekDateItem[] = [];
 
   for (let i = 0; i < count; i++) {
@@ -308,17 +308,7 @@ export function checkReservationConflict(
   classes: RegularClass[],
   reservations: Reservation[],
   excludeReservationId?: string
-): { hasConflict: boolean; reason?: string; isHoliday?: boolean; conflictingClass?: RegularClass; conflictingReservation?: Reservation } {
-  // 0. Check if the date is a public holiday
-  const holidayInfo = getHolidayInfo(dateStr);
-  if (holidayInfo.isHoliday) {
-    return {
-      hasConflict: true,
-      isHoliday: true,
-      reason: `해당 날짜는 법정공휴일 [${holidayInfo.holidayName || '공휴일'}]로 휴교일이므로 실습실 예약 및 이용이 불가합니다.`
-    };
-  }
-
+): { hasConflict: boolean; reason?: string; conflictingClass?: RegularClass; conflictingReservation?: Reservation } {
   const dayOfWeek = getDayOfWeekFromDate(dateStr);
 
   // 1. Check against regular classes on that day of week
@@ -370,15 +360,6 @@ export function getRoomCurrentStatus(
   endsAt?: string;
   nextFreeTime?: string;
 } {
-  const holidayInfo = getHolidayInfo(todayDateStr);
-  if (holidayInfo.isHoliday) {
-    return {
-      status: 'closed',
-      title: `공휴일 휴무 (${holidayInfo.holidayName || '법정공휴일'})`,
-      subtitle: '휴교일로 수업 및 실습실 예약이 운영되지 않습니다.'
-    };
-  }
-
   const currentMins = timeToMinutes(currentTimeStr);
   const openMins = timeToMinutes('08:00');
   const closeMins = timeToMinutes('22:00');

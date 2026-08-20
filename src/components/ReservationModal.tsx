@@ -142,13 +142,10 @@ export const ReservationModal: React.FC<ReservationModalProps> = ({
   }, [labId, date, selectedSlots, classes, reservations]);
 
   // Reservation conflicts (blocked, cannot proceed for those slots)
-  const holidayInfo = getHolidayInfo(date);
-  const isDateHoliday = holidayInfo.isHoliday;
-
   const reservationConflicts = conflictsPerSlot.filter(c => c.conflictingReservation);
 
   // Class conflicts (can be approved if teacher is consulted)
-  const classConflicts = isDateHoliday ? [] : conflictsPerSlot.filter(c => c.conflictingClass && !c.conflictingReservation);
+  const classConflicts = conflictsPerSlot.filter(c => c.conflictingClass && !c.conflictingReservation);
   const conflictingClasses = useMemo(() => {
     const list: RegularClass[] = [];
     classConflicts.forEach(c => {
@@ -162,7 +159,7 @@ export const ReservationModal: React.FC<ReservationModalProps> = ({
   const hasAnyReservationConflict = reservationConflicts.length > 0;
   const hasClassConflict = classConflicts.length > 0;
 
-  const canSubmit = !isDateHoliday && applicantName.trim().length > 0 && selectedSlots.length > 0 && (
+  const canSubmit = applicantName.trim().length > 0 && selectedSlots.length > 0 && (
     !hasAnyReservationConflict &&
     (!hasClassConflict || isTeacherConsulted)
   );
@@ -313,27 +310,18 @@ export const ReservationModal: React.FC<ReservationModalProps> = ({
                   }`}
                 />
 
-                {/* Quick Date Chips (Weekdays Only) */}
+                {/* Quick Date Chips */}
                 <div className="flex items-center gap-1 mt-2 flex-wrap">
                   {(() => {
                     const chips = [];
                     const baseDate = new Date();
-                    let added = 0;
-                    let dayOffset = 0;
-                    while (added < 5 && dayOffset < 14) {
+                    for (let i = 0; i < 5; i++) {
                       const d = new Date(baseDate);
-                      d.setDate(baseDate.getDate() + dayOffset);
-                      const dayOfWeek = d.getDay();
-                      dayOffset++;
-                      // Skip Saturday (6) and Sunday (0)
-                      if (dayOfWeek === 0 || dayOfWeek === 6) continue;
-
+                      d.setDate(baseDate.getDate() + i);
                       const dStr = formatDateToYYYYMMDD(d);
                       const hol = getHolidayInfo(dStr);
-                      const label = dayOffset === 1 ? '오늘' : dayOffset === 2 ? '내일' : `${d.getMonth() + 1}/${d.getDate()} (${SHORT_DAY_NAMES_KR[dayOfWeek as DayOfWeek]})`;
+                      const label = i === 0 ? '오늘' : i === 1 ? '내일' : i === 2 ? '모레' : `${d.getMonth() + 1}/${d.getDate()}`;
                       const isSelected = date === dStr;
-                      added++;
-
                       chips.push(
                         <button
                           key={dStr}
@@ -342,15 +330,18 @@ export const ReservationModal: React.FC<ReservationModalProps> = ({
                           className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-0.5 border ${
                             isSelected
                               ? 'bg-indigo-600 text-white border-indigo-700 font-bold shadow-2xs'
-                              : hol.isHoliday
+                              : hol.isRedDay
                               ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                              : hol.isSaturday
+                              ? 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
                               : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
                           }`}
                         >
-                          {hol.isHoliday && <span className="text-[9px]">🔴</span>}
+                          {hol.isRedDay && <span className="text-[9px]">🔴</span>}
+                          {hol.isSaturday && <span className="text-[9px]">🔵</span>}
                           <span>{label}</span>
                           {hol.isHoliday && hol.holidayName && (
-                            <span className="text-[9px] opacity-85 font-bold">({hol.holidayName})</span>
+                            <span className="text-[9px] opacity-85">({hol.holidayName})</span>
                           )}
                         </button>
                       );
@@ -492,19 +483,7 @@ export const ReservationModal: React.FC<ReservationModalProps> = ({
             </div>
 
             {/* Conflict & Consultation Alerts */}
-            {isDateHoliday ? (
-              <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-300 text-rose-900 text-xs flex items-start gap-2.5 shadow-2xs">
-                <span className="text-base leading-none">🔴</span>
-                <div className="space-y-1">
-                  <strong className="font-bold block text-rose-950">
-                    선택하신 날짜는 법정공휴일 [{holidayInfo.holidayName || '공휴일'}]입니다
-                  </strong>
-                  <p className="text-rose-700 text-[11px] leading-relaxed">
-                    공휴일에는 휴교로 인해 정규 수업이 없으며, 실습실 예약 및 개방이 진행되지 않습니다. 다른 평일 날짜를 선택해주세요.
-                  </p>
-                </div>
-              </div>
-            ) : hasAnyReservationConflict ? (
+            {hasAnyReservationConflict ? (
               <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                 <div className="space-y-1">
@@ -646,9 +625,7 @@ export const ReservationModal: React.FC<ReservationModalProps> = ({
                     : 'bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white shadow-md shadow-indigo-600/20'
                 }`}
               >
-                {isDateHoliday
-                  ? `🔴 공휴일 (${holidayInfo.holidayName || '휴교'} 예약 불가)`
-                  : selectedSlots.length === 0
+                {selectedSlots.length === 0
                   ? '교시를 선택해주세요'
                   : hasClassConflict && isTeacherConsulted
                   ? `선생님 협의 승인 (${selectedSlots.length}개 교시 일괄 예약)`
