@@ -161,7 +161,7 @@ export const ClassScheduleManager: React.FC<ClassScheduleManagerProps> = ({
               <option value="all">전체 실습실 강의 보기</option>
               {labs.map(l => (
                 <option key={l.id} value={l.id}>
-                  {l.roomNumber} - {l.name}
+                  {l.name} ({l.building})
                 </option>
               ))}
             </select>
@@ -197,8 +197,8 @@ export const ClassScheduleManager: React.FC<ClassScheduleManagerProps> = ({
                   return (
                     <tr key={item.id} className="hover:bg-slate-50 transition-colors">
                       <td className="p-3.5 font-semibold text-slate-900">
-                        <div className="font-bold">{lab.roomNumber}</div>
-                        <div className="text-[11px] text-slate-500">{lab.name}</div>
+                        <div className="font-bold">{lab.name}</div>
+                        <div className="text-[11px] text-slate-500">{lab.building}</div>
                       </td>
                       <td className="p-3.5">
                         <span className="font-bold text-indigo-700 mr-1.5">
@@ -266,7 +266,7 @@ export const ClassScheduleManager: React.FC<ClassScheduleManagerProps> = ({
                 >
                   {labs.map(l => (
                     <option key={l.id} value={l.id}>
-                      {l.roomNumber} - {l.name}
+                      {l.name} ({l.building})
                     </option>
                   ))}
                 </select>

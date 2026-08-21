@@ -236,8 +236,8 @@ export interface WeekDateItem {
   holidayName?: string;
 }
 
-/** Get Monday through Friday (or Saturday/Sunday) dates for a week given any anchor date */
-export function getWeekDates(anchorDate: Date, includeSaturday = true, includeSunday = false): WeekDateItem[] {
+/** Get Monday through Friday dates for a week given any anchor date (Excludes Saturday & Sunday) */
+export function getWeekDates(anchorDate: Date, includeSaturday = false, includeSunday = false): WeekDateItem[] {
   const current = new Date(anchorDate);
   const day = current.getDay();
   // Calculate distance to Monday
@@ -246,7 +246,7 @@ export function getWeekDates(anchorDate: Date, includeSaturday = true, includeSu
   monday.setDate(current.getDate() + diffToMonday);
 
   const todayStr = getTodayDateStr();
-  const count = includeSunday ? 7 : includeSaturday ? 6 : 5; // Mon..Sun, Mon..Sat or Mon..Fri
+  const count = includeSunday ? 7 : includeSaturday ? 6 : 5; // Default Mon..Fri (5 days)
   const result: WeekDateItem[] = [];
 
   for (let i = 0; i < count; i++) {
@@ -308,8 +308,26 @@ export function checkReservationConflict(
   classes: RegularClass[],
   reservations: Reservation[],
   excludeReservationId?: string
-): { hasConflict: boolean; reason?: string; conflictingClass?: RegularClass; conflictingReservation?: Reservation } {
+): { hasConflict: boolean; isHolidayOrWeekend?: boolean; reason?: string; conflictingClass?: RegularClass; conflictingReservation?: Reservation } {
+  const holInfo = getHolidayInfo(dateStr);
   const dayOfWeek = getDayOfWeekFromDate(dateStr);
+
+  // 0. Public holidays or weekends (reservations strictly blocked)
+  if (holInfo.isRedDay) {
+    return {
+      hasConflict: true,
+      isHolidayOrWeekend: true,
+      reason: `법정공휴일/휴무일(${holInfo.holidayName || '공휴일'})에는 실습실 예약이 불가합니다.`
+    };
+  }
+
+  if (holInfo.isSaturday) {
+    return {
+      hasConflict: true,
+      isHolidayOrWeekend: true,
+      reason: '토요일 주말은 실습실 예약이 불가합니다. (평일 월~금만 이용 가능)'
+    };
+  }
 
   // 1. Check against regular classes on that day of week
   const clashingClass = classes.find(
@@ -338,7 +356,7 @@ export function checkReservationConflict(
   if (clashingReservation) {
     return {
       hasConflict: true,
-      reason: `기존 예약 [${clashingReservation.purposeType}: ${clashingReservation.applicantName} (${clashingReservation.startTime}~${clashingReservation.endTime})]과 시간이 중복됩니다.`,
+      reason: `기존 예약 [${clashingReservation.applicantName} (${clashingReservation.startTime}~${clashingReservation.endTime})]과 시간이 중복됩니다.`,
       conflictingReservation: clashingReservation
     };
   }
@@ -360,6 +378,26 @@ export function getRoomCurrentStatus(
   endsAt?: string;
   nextFreeTime?: string;
 } {
+  const holInfo = getHolidayInfo(todayDateStr);
+  const dayOfWeek = getDayOfWeekFromDate(todayDateStr);
+
+  // Check holiday or weekend closed
+  if (holInfo.isRedDay) {
+    return {
+      status: 'closed',
+      title: `공휴일/휴무일 (${holInfo.holidayName || '공휴일'})`,
+      subtitle: '공휴일 실습실 미운영 (정규 수업 없음 & 예약 불가)'
+    };
+  }
+
+  if (holInfo.isSaturday) {
+    return {
+      status: 'closed',
+      title: '주말(토요일) 휴무',
+      subtitle: '평일 월~금 08:00부터 이용 가능'
+    };
+  }
+
   const currentMins = timeToMinutes(currentTimeStr);
   const openMins = timeToMinutes('08:00');
   const closeMins = timeToMinutes('22:00');
@@ -371,8 +409,6 @@ export function getRoomCurrentStatus(
       subtitle: '익일 오전 08:00부터 이용 가능'
     };
   }
-
-  const dayOfWeek = getDayOfWeekFromDate(todayDateStr);
 
   // Check active class now
   const currentClass = classes.find(c =>

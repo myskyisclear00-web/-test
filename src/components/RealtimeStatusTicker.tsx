@@ -23,12 +23,10 @@ export const RealtimeStatusTicker: React.FC<RealtimeStatusTickerProps> = ({
   const timeStr = `${String(currentTime.getHours()).padStart(2, '0')}:${String(currentTime.getMinutes()).padStart(2, '0')}`;
   const todayStr = currentTime.toISOString().split('T')[0];
 
-  // Only display the 2 frequently used labs as requested
-  const priorityLabs = labs.filter(
-    l => l.id === 'lab-103' || l.id === 'lab-201' || l.roomNumber === '103호' || l.roomNumber === '201호'
-  );
-
-  const displayLabs = priorityLabs.length > 0 ? priorityLabs : labs.slice(0, 2);
+  // Display the 4 frequently used labs as requested
+  const favoriteIds = ['lab-library', 'lab-auditorium', 'lab-103', 'lab-201'];
+  const priorityLabs = labs.filter(l => favoriteIds.includes(l.id));
+  const displayLabs = priorityLabs.length > 0 ? priorityLabs : labs.slice(0, 4);
 
   const statuses = displayLabs.map(lab => {
     const statusObj = getRoomCurrentStatus(lab.id, timeStr, todayStr, classes, reservations);
@@ -51,10 +49,10 @@ export const RealtimeStatusTicker: React.FC<RealtimeStatusTickerProps> = ({
             </span>
             <span className="text-xs font-bold tracking-wide text-slate-900 flex items-center gap-1.5">
               <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-              주요 실습실 실시간 현황 (103호 · 201호)
+              자주 쓰는 실습실 실시간 현황
             </span>
             <span className="text-xs text-emerald-800 font-semibold bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
-              2실 중 <strong className="font-black text-emerald-900">{availableCount}실</strong> 즉시 이용 가능
+              {displayLabs.length}실 중 <strong className="font-black text-emerald-900">{availableCount}실</strong> 즉시 이용 가능
             </span>
           </div>
 
@@ -74,8 +72,8 @@ export const RealtimeStatusTicker: React.FC<RealtimeStatusTickerProps> = ({
           </div>
         </div>
 
-        {/* Realtime 2-Card Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        {/* Realtime 4-Card Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {statuses.map(({ lab, status, title, subtitle, endsAt }) => {
             const isFree = status === 'free';
             const isClass = status === 'class';
@@ -84,7 +82,7 @@ export const RealtimeStatusTicker: React.FC<RealtimeStatusTickerProps> = ({
               <div
                 key={lab.id}
                 id={`status-card-${lab.id}`}
-                className={`group relative rounded-2xl p-4 border transition-all duration-200 shadow-xs flex flex-col justify-between ${
+                className={`group relative rounded-2xl p-3.5 border transition-all duration-200 shadow-xs flex flex-col justify-between ${
                   isFree
                     ? 'bg-emerald-50/50 border-emerald-200 hover:border-emerald-300 hover:bg-emerald-50/80'
                     : isClass
@@ -93,57 +91,56 @@ export const RealtimeStatusTicker: React.FC<RealtimeStatusTickerProps> = ({
                 }`}
               >
                 <div>
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-lg flex items-center gap-1">
+                  <div className="flex items-start justify-between gap-1.5 mb-2">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[11px] font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-lg flex items-center gap-1">
                         <Star className="w-3 h-3 fill-amber-600 text-amber-600" />
-                        자주 찾는 실습실
+                        자주 쓰는 실습실
                       </span>
-                      <span className="text-xs text-slate-500 font-medium">
-                        {lab.building} {lab.floor}
+                      <span className="text-[11px] text-slate-500 font-medium truncate">
+                        {lab.building}
                       </span>
                     </div>
 
                     {isFree ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 shrink-0">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                        지금 이용 가능
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 shrink-0">
+                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                        이용 가능
                       </span>
                     ) : isClass ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 border border-rose-300 shrink-0">
-                        <Clock className="w-3.5 h-3.5 text-rose-600" />
-                        정규 수업 중
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-300 shrink-0">
+                        <Clock className="w-3 h-3 text-rose-600" />
+                        수업 중
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-300 shrink-0">
-                        <Clock className="w-3.5 h-3.5 text-indigo-600" />
-                        학생 예약 중
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-300 shrink-0">
+                        <Clock className="w-3 h-3 text-indigo-600" />
+                        예약 중
                       </span>
                     )}
                   </div>
 
-                  <div className="flex items-baseline gap-2 mb-1.5">
-                    <span className="text-lg font-black text-slate-900">{lab.roomNumber}</span>
-                    <h3 className="text-base font-bold text-slate-900 tracking-tight">{lab.name}</h3>
-                    <span className="text-xs text-slate-500">({lab.category})</span>
+                  <div className="flex items-baseline gap-1.5 mb-1.5">
+                    <h3 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">{lab.name}</h3>
+                    <span className="text-[11px] text-slate-500 truncate">({lab.category})</span>
                   </div>
 
-                  <div className="bg-white rounded-xl p-2.5 border border-slate-200 text-xs space-y-1">
+                  <div className="bg-white rounded-xl p-2 border border-slate-200 text-xs space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-500 font-medium">현재 상태:</span>
-                      <span className={`font-bold ${isFree ? 'text-emerald-700' : 'text-slate-900'}`}>
+                      <span className="text-slate-500 font-medium">상태:</span>
+                      <span className={`font-bold truncate text-[11px] ${isFree ? 'text-emerald-700' : 'text-slate-900'}`}>
                         {title}
                       </span>
                     </div>
                     {subtitle && (
                       <div className="flex items-center justify-between text-[11px] text-slate-500">
-                        <span>상세 안내:</span>
-                        <span>{subtitle}</span>
+                        <span>안내:</span>
+                        <span className="truncate">{subtitle}</span>
                       </div>
                     )}
                     <div className="flex items-center justify-between text-[11px] text-slate-500">
                       <span>담당:</span>
-                      <span className="text-indigo-700 font-semibold">{lab.manager}</span>
+                      <span className="text-indigo-700 font-semibold truncate">{lab.manager}</span>
                     </div>
                   </div>
                 </div>

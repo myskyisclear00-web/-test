@@ -265,7 +265,7 @@ export const ReservationModal: React.FC<ReservationModalProps> = ({
                 >
                   {labs.map(l => (
                     <option key={l.id} value={l.id} className="bg-white text-slate-900">
-                      {l.roomNumber} - {l.name}
+                      {l.name} ({l.building})
                     </option>
                   ))}
                 </select>

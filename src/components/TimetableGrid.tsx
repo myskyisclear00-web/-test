@@ -19,7 +19,11 @@ import {
   Filter,
   CheckSquare,
   Check,
-  Sparkles
+  Sparkles,
+  Star,
+  Lock,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 
 interface TimetableGridProps {
@@ -40,6 +44,8 @@ interface TimetableGridProps {
   onViewReservationDetail: (resItem: Reservation) => void;
 }
 
+const DEFAULT_FAVORITE_LAB_IDS = ['lab-library', 'lab-auditorium', 'lab-103', 'lab-201'];
+
 export const TimetableGrid: React.FC<TimetableGridProps> = ({
   labs,
   classes,
@@ -51,10 +57,26 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
   onViewReservationDetail
 }) => {
   const [viewMode, setViewMode] = useState<'weekly' | 'daily'>('weekly');
-  const [includeWeekend, setIncludeWeekend] = useState<boolean>(true);
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [anchorDate, setAnchorDate] = useState<Date>(new Date());
   const [selectedDailyDate, setSelectedDailyDate] = useState<string>(getTodayDateStr());
+
+  // Frequently used (favorite) labs persistence
+  const [favoriteLabIds, setFavoriteLabIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('frequent_labs_v3');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // fallback
+    }
+    return DEFAULT_FAVORITE_LAB_IDS;
+  });
+
+  // State to show/hide other non-favorite labs
+  const [isOtherLabsOpen, setIsOtherLabsOpen] = useState<boolean>(false);
 
   // Multi-select mode state
   const [isMultiSelectMode, setIsMultiSelectMode] = useState<boolean>(false);
@@ -77,11 +99,29 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
   } | null>(null);
 
   const currentLab = labs.find(l => l.id === selectedLabId) || labs[0];
-  const weekDates = getWeekDates(anchorDate, includeWeekend, includeWeekend);
+  // Exclude Saturday and Sunday: getWeekDates returns Mon..Fri (5 days)
+  const weekDates = getWeekDates(anchorDate, false, false);
 
   const filteredLabs = categoryFilter === 'all'
     ? labs
     : labs.filter(l => l.category.includes(categoryFilter) || (categoryFilter === '세무/회계' && (l.category.includes('회계') || l.category.includes('세무') || l.category.includes('사무') || l.category.includes('금융'))));
+
+  // Split into favorite and other labs
+  const favoriteLabs = filteredLabs.filter(l => favoriteLabIds.includes(l.id));
+  const otherLabs = filteredLabs.filter(l => !favoriteLabIds.includes(l.id));
+
+  const toggleFavoriteLab = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setFavoriteLabIds(prev => {
+      const next = prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id];
+      try {
+        localStorage.setItem('frequent_labs_v2', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   const handlePrevWeek = () => {
     const prev = new Date(anchorDate);
@@ -101,8 +141,11 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
     setSelectedDailyDate(getTodayDateStr());
   };
 
-  // Helper to find class in a slot
-  const findClassInSlot = (labId: string, dayOfWeek: DayOfWeek, startTime: string, endTime: string) => {
+  // Helper to find class in a slot (returns undefined on red days/holidays)
+  const findClassInSlot = (labId: string, dayOfWeek: DayOfWeek, startTime: string, endTime: string, dateStr?: string) => {
+    if (dateStr && getHolidayInfo(dateStr).isRedDay) {
+      return undefined; // 빨간날은 수업 시간표 없음
+    }
     const slotStart = timeToMinutes(startTime);
     const slotEnd = timeToMinutes(endTime);
     return classes.find(c => {
@@ -139,6 +182,11 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
     slot: PeriodSlot,
     classItem?: RegularClass
   ) => {
+    // Prevent selecting slots on red days
+    if (getHolidayInfo(dateStr).isRedDay) {
+      return;
+    }
+
     setSelectedGridSlots(prev => {
       const exists = prev.some(
         s => s.labId === labId && s.dateStr === dateStr && s.slot.name === slot.name
@@ -237,127 +285,173 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
               </button>
             </div>
 
-              {/* View Mode, Weekend Toggle & Multi-Select Toggle */}
-              <div className="flex items-center gap-2 flex-wrap self-start md:self-auto">
+            {/* View Mode & Multi-Select Toggle */}
+            <div className="flex items-center gap-2 flex-wrap self-start md:self-auto">
+              <button
+                id="toggle-multi-select-mode-btn"
+                onClick={() => {
+                  setIsMultiSelectMode(!isMultiSelectMode);
+                  if (isMultiSelectMode) setSelectedGridSlots([]);
+                }}
+                className={`px-3.5 py-1.5 rounded-2xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs ${
+                  isMultiSelectMode
+                    ? 'bg-indigo-600 text-white ring-2 ring-indigo-400 shadow-md'
+                    : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200'
+                }`}
+              >
+                <CheckSquare className="w-3.5 h-3.5" />
+                <span>{isMultiSelectMode ? '✓ 여러 교시 선택 중' : '여러 교시 한번에 선택'}</span>
+              </button>
+
+              <div className="inline-flex rounded-2xl bg-slate-100 p-1 border border-slate-200 text-xs font-semibold">
                 <button
-                  id="toggle-multi-select-mode-btn"
-                  onClick={() => {
-                    setIsMultiSelectMode(!isMultiSelectMode);
-                    if (isMultiSelectMode) setSelectedGridSlots([]);
-                  }}
-                  className={`px-3.5 py-1.5 rounded-2xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs ${
-                    isMultiSelectMode
-                      ? 'bg-indigo-600 text-white ring-2 ring-indigo-400 shadow-md'
-                      : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200'
+                  onClick={() => setViewMode('weekly')}
+                  className={`px-3 py-1 rounded-xl transition-all cursor-pointer ${
+                    viewMode === 'weekly' ? 'bg-white text-slate-900 shadow-xs font-bold' : 'text-slate-500 hover:text-slate-900'
                   }`}
                 >
-                  <CheckSquare className="w-3.5 h-3.5" />
-                  <span>{isMultiSelectMode ? '✓ 여러 교시 선택 중' : '여러 교시 한번에 선택'}</span>
+                  주간 시간표 (월~금)
                 </button>
-
-                {/* Week Range Toggle: Mon..Fri vs Full Week */}
-                {viewMode === 'weekly' && (
-                  <button
-                    onClick={() => setIncludeWeekend(!includeWeekend)}
-                    className={`px-3 py-1.5 rounded-2xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1 border ${
-                      includeWeekend
-                        ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
-                        : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
-                    }`}
-                  >
-                    <span>🔴</span>
-                    <span>{includeWeekend ? '주말(토·일) 포함 중' : '평일만 (월~금)'}</span>
-                  </button>
-                )}
-
-                <div className="inline-flex rounded-2xl bg-slate-100 p-1 border border-slate-200 text-xs font-semibold">
-                  <button
-                    onClick={() => setViewMode('weekly')}
-                    className={`px-3 py-1 rounded-xl transition-all cursor-pointer ${
-                      viewMode === 'weekly' ? 'bg-white text-slate-900 shadow-xs font-bold' : 'text-slate-500 hover:text-slate-900'
-                    }`}
-                  >
-                    주간 시간표
-                  </button>
-                  <button
-                    onClick={() => setViewMode('daily')}
-                    className={`px-3 py-1 rounded-xl transition-all cursor-pointer ${
-                      viewMode === 'daily' ? 'bg-white text-slate-900 shadow-xs font-bold' : 'text-slate-500 hover:text-slate-900'
-                    }`}
-                  >
-                    일간 전체 뷰
-                  </button>
-                </div>
+                <button
+                  onClick={() => setViewMode('daily')}
+                  className={`px-3 py-1 rounded-xl transition-all cursor-pointer ${
+                    viewMode === 'daily' ? 'bg-white text-slate-900 shadow-xs font-bold' : 'text-slate-500 hover:text-slate-900'
+                  }`}
+                >
+                  일간 전체 뷰
+                </button>
               </div>
+            </div>
           </div>
 
-          {/* Lab Selectors */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-600 uppercase tracking-wider">
+          {/* Lab Selectors: Frequently Used vs Other Labs Collapsible */}
+          <div className="space-y-3 pt-1 border-t border-slate-100">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-700 uppercase tracking-wider">
                 <Layers className="w-4 h-4 text-indigo-600" />
                 <span>실습실 선택</span>
+                <span className="text-[11px] font-normal text-slate-500">
+                  (자주 쓰는 실습실 외 기타 실습실은 펼쳐서 확인할 수 있습니다)
+                </span>
               </div>
-              <span className="text-[11px] text-slate-500">
-                선택된 실습실: <strong className="text-indigo-700 font-bold">{currentLab.roomNumber} {currentLab.name}</strong>
+              <span className="text-[11px] text-slate-600 bg-slate-100 px-2.5 py-1 rounded-xl border border-slate-200">
+                현재 선택: <strong className="text-indigo-700 font-bold">{currentLab.name}</strong>
               </span>
             </div>
 
-            {/* Favorite Labs & Other Labs */}
+            {/* Favorite Labs (Always Shown) + Toggle Button */}
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-amber-50 border border-amber-200">
-                <span className="text-[11px] font-bold text-amber-800 px-2 py-0.5 flex items-center gap-1">
-                  ⭐ 자주 쓰는 실습실:
+              <div className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-amber-50/80 border border-amber-200/90 flex-wrap">
+                <span className="text-[11px] font-bold text-amber-900 px-2 py-0.5 flex items-center gap-1">
+                  <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                  <span>자주 쓰는 실습실:</span>
                 </span>
-                {labs
-                  .filter(l => l.id === 'lab-103' || l.id === 'lab-201')
-                  .map(lab => (
-                    <button
+
+                {favoriteLabs.map(lab => {
+                  const isSelected = selectedLabId === lab.id;
+                  return (
+                    <div
                       key={lab.id}
-                      id={`lab-filter-btn-${lab.id}`}
-                      onClick={() => setSelectedLabId(lab.id)}
-                      className={`px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-                        selectedLabId === lab.id
+                      className={`inline-flex items-center rounded-xl transition-all ${
+                        isSelected
                           ? 'bg-amber-400 text-slate-950 shadow-sm font-black ring-2 ring-amber-500 scale-[1.02]'
                           : 'bg-white text-slate-700 hover:bg-amber-100 border border-amber-200'
                       }`}
                     >
-                      <span className="font-black">{lab.roomNumber}</span>
-                      <span className="text-xs">{lab.name}</span>
-                    </button>
-                  ))}
+                      <button
+                        id={`lab-filter-btn-${lab.id}`}
+                        onClick={() => setSelectedLabId(lab.id)}
+                        className="px-3 py-1.5 text-xs sm:text-sm font-bold cursor-pointer flex items-center gap-1"
+                      >
+                        <span>{lab.name}</span>
+                      </button>
+                      <button
+                        onClick={(e) => toggleFavoriteLab(lab.id, e)}
+                        title="자주 쓰는 실습실에서 해제"
+                        className="pr-2 pl-0.5 py-1.5 text-amber-600 hover:text-amber-800 transition-colors cursor-pointer"
+                      >
+                        <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
 
-              <div className="hidden sm:block h-6 w-px bg-slate-200 mx-1" />
-
-              <div className="flex flex-wrap gap-1.5">
-                {filteredLabs
-                  .filter(l => l.id !== 'lab-103' && l.id !== 'lab-201')
-                  .map(lab => (
-                    <button
-                      key={lab.id}
-                      id={`lab-filter-btn-${lab.id}`}
-                      onClick={() => setSelectedLabId(lab.id)}
-                      className={`px-2.5 py-1.5 rounded-2xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-                        selectedLabId === lab.id
-                          ? 'bg-indigo-600 text-white shadow-sm font-bold scale-[1.02]'
-                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
-                      }`}
-                    >
-                      <span className={`w-1.5 h-1.5 rounded-full ${selectedLabId === lab.id ? 'bg-white' : 'bg-indigo-500'}`} />
-                      <span className="font-bold">{lab.roomNumber}</span>
-                      <span className="text-xs opacity-90">{lab.name}</span>
-                    </button>
-                  ))}
-              </div>
+              {/* Other Labs Toggle Button */}
+              <button
+                id="toggle-other-labs-btn"
+                onClick={() => setIsOtherLabsOpen(!isOtherLabsOpen)}
+                className={`px-3.5 py-2 rounded-2xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border shadow-2xs ${
+                  isOtherLabsOpen
+                    ? 'bg-slate-800 text-white border-slate-900 shadow-xs ring-2 ring-slate-700'
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'
+                }`}
+              >
+                {isOtherLabsOpen ? (
+                  <>
+                    <ChevronUp className="w-4 h-4 text-slate-300" />
+                    <span>기타 실습실 접기</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="w-4 h-4 text-indigo-600" />
+                    <span>기타 실습실 더보기 ({otherLabs.length}개)</span>
+                  </>
+                )}
+              </button>
             </div>
+
+            {/* Collapsible Other Labs Area */}
+            {isOtherLabsOpen && (
+              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl animate-in fade-in slide-in-from-top-2 duration-200 space-y-2">
+                <div className="flex items-center justify-between text-xs text-slate-600">
+                  <span className="font-bold flex items-center gap-1.5">
+                    <Layers className="w-3.5 h-3.5 text-slate-500" />
+                    기타 실습실 목록 (실습실 클릭 시 선택되며, ⭐ 클릭 시 자주 쓰는 실습실에 고정됩니다)
+                  </span>
+                  <span className="text-[11px] text-slate-400 font-mono">총 {otherLabs.length}개</span>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {otherLabs.map(lab => {
+                    const isSelected = selectedLabId === lab.id;
+                    return (
+                      <div
+                        key={lab.id}
+                        className={`inline-flex items-center rounded-2xl transition-all border ${
+                          isSelected
+                            ? 'bg-indigo-600 text-white border-indigo-700 shadow-sm font-bold scale-[1.02]'
+                            : 'bg-white text-slate-700 hover:bg-slate-100 border-slate-200 shadow-2xs'
+                        }`}
+                      >
+                        <button
+                          id={`lab-filter-btn-${lab.id}`}
+                          onClick={() => setSelectedLabId(lab.id)}
+                          className="px-3 py-1.5 text-xs font-semibold cursor-pointer flex items-center gap-1.5"
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-white' : 'bg-indigo-500'}`} />
+                          <span className="font-medium">{lab.name}</span>
+                        </button>
+                        <button
+                          onClick={(e) => toggleFavoriteLab(lab.id, e)}
+                          title="자주 쓰는 실습실로 등록"
+                          className="pr-2.5 pl-0.5 py-1.5 text-slate-400 hover:text-amber-500 transition-colors cursor-pointer"
+                        >
+                          <Star className="w-3 h-3 hover:fill-amber-400" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Date Navigator & Current Lab Info */}
           <div className="pt-3 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2 flex-wrap text-slate-700">
               <span className="font-bold text-slate-900 text-sm bg-slate-100 px-3 py-1 rounded-xl border border-slate-200">
-                📍 {currentLab.roomNumber} ({currentLab.name}) · {currentLab.floor}
+                📍 {currentLab.name} ({currentLab.building})
               </span>
               <span className="px-2.5 py-1 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 font-medium">
                 담당 선생님: {currentLab.manager}
@@ -415,7 +509,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
                     return (
                       <span className="px-2.5 py-1 text-xs font-bold rounded-xl bg-rose-50 text-rose-700 border border-rose-200 flex items-center gap-1 shadow-2xs">
                         <span>🔴</span>
-                        <span>{hol.holidayName || '공휴일/휴일'}</span>
+                        <span>{hol.holidayName || '공휴일/휴일'} (수업 없음 · 예약 불가)</span>
                       </span>
                     );
                   }
@@ -423,7 +517,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
                     return (
                       <span className="px-2.5 py-1 text-xs font-bold rounded-xl bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1 shadow-2xs">
                         <span>🔵</span>
-                        <span>토요일</span>
+                        <span>토요일 (휴무)</span>
                       </span>
                     );
                   }
@@ -441,7 +535,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
           <div className="flex items-center gap-2 font-medium">
             <Sparkles className="w-4 h-4 text-indigo-600 shrink-0" />
             <span>
-              <strong>여러 교시 선택 모드 활성화됨:</strong> 원하는 교시들을 클릭하여 선택한 후, 하단 바의 <strong>[한번에 예약하기]</strong> 버튼을 누르세요.
+              <strong>여러 교시 선택 모드 활성화됨:</strong> 원하는 교시들을 클릭하여 선택한 후, 하단 바의 <strong>[한번에 예약하기]</strong> 버튼을 누르세요. (공휴일/휴무일 제외)
             </span>
           </div>
           <button
@@ -472,20 +566,20 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
             <span className="font-semibold text-emerald-800">비어있는 교시 / 예약 가능 (클릭)</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="px-1.5 py-0.5 rounded-md bg-rose-50 border border-rose-300 text-rose-600 font-bold text-[10px] flex items-center gap-0.5">
-              🔴 빨간 날
+            <span className="px-1.5 py-0.5 rounded-md bg-rose-100 border border-rose-300 text-rose-700 font-bold text-[10px] flex items-center gap-0.5">
+              🔴 빨간 날 (공휴일)
             </span>
-            <span className="font-semibold text-rose-700">법정공휴일·일요일</span>
+            <span className="font-semibold text-rose-700">시간표 없음 & 예약 불가</span>
           </div>
         </div>
         <span className="text-[11px] text-slate-500">
-          * 1~7교시 시간표와 동일하게 실시간 반영됩니다.
+          * 월~금 평일 운영 (토·일 주말 제외)
         </span>
       </div>
 
       {/* Main Timetable Matrix View */}
       {viewMode === 'weekly' ? (
-        /* WEEKLY MATRIX VIEW */
+        /* WEEKLY MATRIX VIEW (Monday ~ Friday) */
         <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden text-slate-800">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] border-collapse table-fixed">
@@ -496,7 +590,6 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
                   </th>
                   {weekDates.map(col => {
                     const isRed = col.isRedDay;
-                    const isSat = col.isSaturday;
                     return (
                       <th
                         key={col.dateStr}
@@ -504,9 +597,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
                           col.isToday
                             ? 'bg-indigo-50/80'
                             : isRed
-                            ? 'bg-rose-50/50'
-                            : isSat
-                            ? 'bg-blue-50/30'
+                            ? 'bg-rose-50/60'
                             : ''
                         }`}
                       >
@@ -516,8 +607,6 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
                               className={`text-base font-black ${
                                 isRed
                                   ? 'text-rose-600'
-                                  : isSat
-                                  ? 'text-blue-600'
                                   : col.isToday
                                   ? 'text-indigo-900'
                                   : 'text-slate-800'
@@ -532,19 +621,15 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
                             )}
                           </div>
 
-                          {/* Holiday / Red day / Saturday Badge */}
+                          {/* Holiday / Red day Badge */}
                           {col.isHoliday && col.holidayName ? (
                             <span className="px-2 py-0.5 bg-rose-100 border border-rose-300 text-rose-700 text-[10px] font-black rounded-full shadow-2xs flex items-center gap-1">
                               <span className="text-[9px]">🔴</span>
                               <span>{col.holidayName}</span>
                             </span>
-                          ) : col.isSunday ? (
+                          ) : isRed ? (
                             <span className="px-1.5 py-0.5 bg-rose-100/80 text-rose-600 text-[10px] font-bold rounded-full">
-                              🔴 일요일
-                            </span>
-                          ) : isSat ? (
-                            <span className="px-1.5 py-0.5 bg-blue-100/80 text-blue-600 text-[10px] font-bold rounded-full">
-                              🔵 토요일
+                              🔴 공휴일
                             </span>
                           ) : null}
 
@@ -552,8 +637,6 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
                             className={`text-xs font-mono mt-0.5 ${
                               isRed
                                 ? 'text-rose-500 font-bold'
-                                : isSat
-                                ? 'text-blue-500 font-semibold'
                                 : 'text-slate-500'
                             }`}
                           >
@@ -581,7 +664,30 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
 
                       {/* Day Columns */}
                       {weekDates.map(col => {
-                        const classItem = findClassInSlot(currentLab.id, col.dayOfWeek, slot.startTime, slot.endTime);
+                        // 1. Red days have NO timetable and NO reservations allowed
+                        if (col.isRedDay) {
+                          return (
+                            <td
+                              key={`${col.dateStr}-${slot.name}`}
+                              className="p-1.5 border-r border-slate-200 last:border-r-0 align-middle h-20 bg-rose-50/30 select-none"
+                            >
+                              <div
+                                className="h-full w-full rounded-2xl p-2 bg-rose-50/60 border border-rose-200/80 text-rose-700 flex flex-col items-center justify-center text-center cursor-not-allowed shadow-2xs"
+                                title={`${col.holidayName || '공휴일'}: 수업 없음 및 실습실 예약 불가`}
+                              >
+                                <div className="flex items-center gap-1 text-[11px] font-bold text-rose-700">
+                                  <Lock className="w-3 h-3 text-rose-500" />
+                                  <span>공휴일 휴무</span>
+                                </div>
+                                <div className="text-[10px] text-rose-500 mt-0.5 font-medium">
+                                  예약 불가
+                                </div>
+                              </div>
+                            </td>
+                          );
+                        }
+
+                        const classItem = findClassInSlot(currentLab.id, col.dayOfWeek, slot.startTime, slot.endTime, col.dateStr);
                         const resItem = findReservationInSlot(currentLab.id, col.dateStr, slot.startTime, slot.endTime);
                         const isSelected = isSlotSelected(currentLab.id, col.dateStr, slot.name);
 
@@ -712,7 +818,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
       ) : (
         /* DAILY MULTI-LAB COMPARISON VIEW */
         <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden text-slate-800">
-          <div className="p-4 sm:p-5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <div className="p-4 sm:p-5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <CalendarIcon className="w-5 h-5 text-indigo-600" />
               <h3 className="font-bold text-slate-900 text-sm sm:text-base">
@@ -724,6 +830,37 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
             </span>
           </div>
 
+          {/* Red day notice banner on Daily View */}
+          {(() => {
+            const hol = getHolidayInfo(selectedDailyDate);
+            if (hol.isRedDay) {
+              return (
+                <div className="p-4 bg-rose-50 border-b border-rose-200 text-rose-900 flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-2xl bg-rose-100 border border-rose-300 flex items-center justify-center text-rose-700 font-bold text-lg shrink-0">
+                    🔴
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-rose-950">
+                      오늘은 {hol.holidayName || '법정공휴일/휴무일'}입니다.
+                    </h4>
+                    <p className="text-xs text-rose-700 mt-0.5">
+                      공휴일에는 정규 수업 시간표가 운영되지 않으며, 실습실 예약 및 이용이 불가합니다.
+                    </p>
+                  </div>
+                </div>
+              );
+            }
+            if (hol.isSaturday) {
+              return (
+                <div className="p-3.5 bg-blue-50 border-b border-blue-200 text-blue-900 flex items-center gap-2.5 text-xs">
+                  <span className="text-base">🔵</span>
+                  <span className="font-bold">토요일은 실습실 미운영일(주말 휴무)입니다. 평일(월~금) 시간표를 확인해주세요.</span>
+                </div>
+              );
+            }
+            return null;
+          })()}
+
           <div className="overflow-x-auto">
             <table className="w-full min-w-[850px] border-collapse table-fixed">
               <thead>
@@ -734,10 +871,10 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
                   {filteredLabs.map(lab => (
                     <th key={lab.id} className="p-2.5 text-center border-r border-slate-200 last:border-r-0">
                       <div className="text-xs font-black text-slate-900 truncate">
-                        {lab.roomNumber}
+                        {lab.name}
                       </div>
                       <div className="text-[11px] text-indigo-700 font-medium truncate">
-                        {lab.name}
+                        {lab.category}
                       </div>
                     </th>
                   ))}
@@ -746,6 +883,8 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
               <tbody className="divide-y divide-slate-200">
                 {PERIOD_SLOTS.map(slot => {
                   const dayOfWeek = getDayOfWeekFromDate(selectedDailyDate);
+                  const isDailyRed = getHolidayInfo(selectedDailyDate).isRedDay;
+                  const isDailySat = getHolidayInfo(selectedDailyDate).isSaturday;
 
                   return (
                     <tr key={slot.name} className={`hover:bg-slate-50 transition-colors ${slot.isLunch ? 'bg-amber-50/40' : ''}`}>
@@ -758,7 +897,19 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
                       </td>
 
                       {filteredLabs.map(lab => {
-                        const classItem = findClassInSlot(lab.id, dayOfWeek, slot.startTime, slot.endTime);
+                        // If daily date is red day or weekend, slots are disabled
+                        if (isDailyRed || isDailySat) {
+                          return (
+                            <td key={`${lab.id}-${slot.name}`} className="p-1 border-r border-slate-200 last:border-r-0 h-14 bg-rose-50/20 select-none">
+                              <div className="h-full w-full rounded-xl p-1 bg-rose-50/50 border border-rose-200/60 text-rose-600 flex flex-col items-center justify-center text-center cursor-not-allowed">
+                                <span className="text-[11px] font-bold text-rose-700">🔴 {isDailyRed ? '공휴일' : '주말'}</span>
+                                <span className="text-[9px] text-rose-500">예약 불가</span>
+                              </div>
+                            </td>
+                          );
+                        }
+
+                        const classItem = findClassInSlot(lab.id, dayOfWeek, slot.startTime, slot.endTime, selectedDailyDate);
                         const resItem = findReservationInSlot(lab.id, selectedDailyDate, slot.startTime, slot.endTime);
                         const isSelected = isSlotSelected(lab.id, selectedDailyDate, slot.name);
 
@@ -900,88 +1051,57 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
               </button>
             </div>
 
-            {/* Body */}
-            <div className="p-5 space-y-4 text-xs text-slate-700">
-              {/* Class Summary Box */}
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2">
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500 font-medium">실습실</span>
-                  <span className="font-bold text-slate-900">
-                    {consultationPrompt.lab.roomNumber} ({consultationPrompt.lab.name})
+            {/* Content */}
+            <div className="p-6 space-y-4">
+              <div className="bg-amber-50 rounded-2xl p-4 border border-amber-200 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-amber-800">
+                    {consultationPrompt.slotName} ({consultationPrompt.startTime} ~ {consultationPrompt.endTime})
+                  </span>
+                  <span className="text-xs font-mono bg-white px-2 py-0.5 rounded-md border border-amber-200 text-amber-900 font-bold">
+                    {consultationPrompt.classItem.courseCode}
                   </span>
                 </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500 font-medium">일시 / 교시</span>
-                  <span className="font-bold text-indigo-700 font-mono">
-                    {formatKoreanDate(consultationPrompt.dateStr)} {consultationPrompt.slotName} ({consultationPrompt.startTime} ~ {consultationPrompt.endTime})
-                  </span>
+                <div className="text-sm font-bold text-slate-900">
+                  {consultationPrompt.classItem.courseName}
                 </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500 font-medium">수업 과목</span>
-                  <span className="font-bold text-slate-900">
-                    {consultationPrompt.classItem.courseName}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500 font-medium">담당 선생님</span>
-                  <span className="font-semibold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
-                    {consultationPrompt.classItem.professor} 선생님
-                  </span>
+                <div className="text-xs text-slate-600 flex items-center justify-between pt-1 border-t border-amber-200/60">
+                  <span>담당: <strong className="text-slate-900">{consultationPrompt.classItem.professor}</strong> 선생님</span>
+                  <span>{consultationPrompt.classItem.department}</span>
                 </div>
               </div>
 
-              {/* Inquiry Message */}
-              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 space-y-1.5">
-                <div className="font-bold text-sm text-amber-900">
-                  수업 선생님과 상의하셨나요?
-                </div>
-                <p className="text-xs text-amber-900/90 leading-relaxed">
-                  선택하신 시간은 <strong>{consultationPrompt.classItem.professor} 선생님</strong>의 정규 수업 시간표입니다. 담당 선생님과 사전에 상의 및 이용 허락을 받으셨다면 바로 예약을 진행하실 수 있습니다.
+              <div className="text-xs text-slate-600 leading-relaxed space-y-2">
+                <p>
+                  해당 시간은 <strong>{consultationPrompt.classItem.professor} 선생님의 정규 수업</strong>이 배정되어 있습니다.
+                </p>
+                <p className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-slate-700">
+                  💡 <strong>이용 안내:</strong> 담당 선생님과 사전 상의하여 실습실 이용 허락을 받으신 경우에만 예약 신청이 가능합니다.
                 </p>
               </div>
 
-              {/* Actions */}
-              <div className="pt-2 space-y-2">
+              {/* Action Buttons */}
+              <div className="pt-2 flex items-center justify-end gap-2.5">
                 <button
                   type="button"
-                  id="confirm-teacher-consult-btn"
-                  onClick={() => {
-                    const prompt = consultationPrompt;
-                    setConsultationPrompt(null);
-                    onSlotClick(
-                      prompt.lab.id,
-                      prompt.dateStr,
-                      prompt.startTime,
-                      prompt.endTime,
-                      true,
-                      [prompt.slotName]
-                    );
-                  }}
-                  className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-2xl font-bold text-xs sm:text-sm transition-all shadow-md shadow-emerald-600/20 cursor-pointer flex items-center justify-center gap-2"
+                  onClick={() => setConsultationPrompt(null)}
+                  className="px-4 py-2.5 text-xs font-semibold rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer border border-slate-300"
                 >
-                  <span>🤝 네, 선생님과 상의했습니다 (예약하기)</span>
+                  취소
                 </button>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const classItem = consultationPrompt.classItem;
-                      setConsultationPrompt(null);
-                      onViewClassDetail(classItem);
-                    }}
-                    className="flex-1 py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-2xl font-semibold text-xs transition-colors cursor-pointer border border-slate-200 text-center"
-                  >
-                    수업 상세 정보 보기
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConsultationPrompt(null)}
-                    className="py-2.5 px-4 bg-white hover:bg-slate-100 text-slate-600 rounded-2xl font-medium text-xs transition-colors cursor-pointer border border-slate-200"
-                  >
-                    닫기
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  id="consultation-proceed-btn"
+                  onClick={() => {
+                    const { lab, dateStr, startTime, endTime, slotName } = consultationPrompt;
+                    setConsultationPrompt(null);
+                    onSlotClick(lab.id, dateStr, startTime, endTime, true, [slotName]);
+                  }}
+                  className="px-5 py-2.5 text-xs font-bold rounded-2xl bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white transition-all shadow-md shadow-amber-600/20 cursor-pointer flex items-center gap-1.5"
+                >
+                  <span>상의 완료 (예약 진행하기)</span>
+                  <span>→</span>
+                </button>
               </div>
             </div>
           </div>
@@ -990,4 +1110,5 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
     </div>
   );
 };
+
 

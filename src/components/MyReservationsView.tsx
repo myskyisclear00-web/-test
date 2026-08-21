@@ -189,9 +189,9 @@ export const MyReservationsView: React.FC<MyReservationsViewProps> = ({
                         )}
                       </div>
                       <h3 className="text-base font-bold text-slate-900 mt-1.5">
-                        {lab.roomNumber} - {lab.name}
+                        {lab.name}
                       </h3>
-                      <p className="text-xs text-slate-500">{lab.building} ({lab.floor})</p>
+                      <p className="text-xs text-slate-500">{lab.building}</p>
                     </div>
                   </div>
 

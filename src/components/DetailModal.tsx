@@ -76,7 +76,7 @@ export const DetailModal: React.FC<DetailModalProps> = ({
                 <div className="flex justify-between">
                   <span className="text-slate-500">실습실 위치</span>
                   <span className="font-bold text-slate-900">
-                    {lab.building} {lab.roomNumber} ({lab.name})
+                    {lab.name} ({lab.building})
                   </span>
                 </div>
                 <div className="flex justify-between">
@@ -126,7 +126,7 @@ export const DetailModal: React.FC<DetailModalProps> = ({
                 <div className="flex justify-between">
                   <span className="text-slate-500">실습실 위치</span>
                   <span className="font-bold text-slate-900">
-                    {lab.building} {lab.roomNumber} ({lab.name})
+                    {lab.name} ({lab.building})
                   </span>
                 </div>
                 <div className="flex justify-between">
