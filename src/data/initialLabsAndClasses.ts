@@ -14,13 +14,53 @@ export const INITIAL_LABS: LabRoom[] = [
     specs: '자율 학습 및 도서 열람, 스터디 공간',
     primaryEquipments: ['열람용 PC 10대', '스터디 테이블', '도서 대출/반납기'],
     softwares: ['전자도서관 열람 뷰어', '학술 검색 시스템'],
-    manager: '도서관 사서 선생님',
+    manager: '박은숙 선생님',
     contact: '02-880-1004 (내선 1004)',
     operatingHours: { open: '08:00', close: '22:00' },
     rules: ['도서관 내 정숙 유지', '음료 및 음식물 반입 금지', '이용 후 도서 및 좌석 제자리 정리'],
     color: 'border-sky-500 bg-sky-500/10 text-sky-200',
     accentColor: 'sky',
     imageTag: 'library'
+  },
+  {
+    id: 'lab-art',
+    name: '미술실',
+    code: 'LAB-ART',
+    building: '본관',
+    roomNumber: '',
+    floor: '',
+    capacity: 35,
+    category: '예술/디자인',
+    specs: '회화, 디자인 및 조형 실기 실습실',
+    primaryEquipments: ['미술용 이젤 35세트', '실기 작업 테이블', '작품 건조대 및 세척대'],
+    softwares: ['디지털 아트 레퍼런스 뷰어'],
+    manager: '안진희 선생님',
+    contact: '02-880-1006 (내선 1006)',
+    operatingHours: { open: '08:00', close: '22:00' },
+    rules: ['실기 후 화구 및 붓 세척 정리', '작품 건조 시 지정 장소 거치'],
+    color: 'border-amber-500 bg-amber-500/10 text-amber-200',
+    accentColor: 'amber',
+    imageTag: 'art-room'
+  },
+  {
+    id: 'lab-music',
+    name: '음악실',
+    code: 'LAB-MUS',
+    building: '본관',
+    roomNumber: '',
+    floor: '',
+    capacity: 40,
+    category: '음악/예술',
+    specs: '합창, 기악 및 음악 감상·실기 실습실',
+    primaryEquipments: ['그랜드 피아노 & 전자 건반', '음향 앰프 시스템', '악기 보관함'],
+    softwares: ['음악 작곡 및 사운드 재생 소프트웨어'],
+    manager: '이정욱 선생님',
+    contact: '02-880-1007 (내선 1007)',
+    operatingHours: { open: '08:00', close: '22:00' },
+    rules: ['악기 사용 후 전원 및 덮개 정돈', '음악실 내 음식물 반입 금지'],
+    color: 'border-emerald-500 bg-emerald-500/10 text-emerald-200',
+    accentColor: 'emerald',
+    imageTag: 'music-room'
   },
   {
     id: 'lab-auditorium',
@@ -54,7 +94,7 @@ export const INITIAL_LABS: LabRoom[] = [
     specs: '기초 간호 술기 및 무균술, 침상 만들기 실습실',
     primaryEquipments: ['간호 실습 베드 6세트', '환자 이송 휠체어 & 스트레처카', '도뇨 모형 세트'],
     softwares: ['간호 교육 미디어 콘텐츠'],
-    manager: '하미옥 선생님 / 간호학과',
+    manager: '황선형 선생님',
     contact: '02-880-1030 (내선 103)',
     operatingHours: { open: '08:00', close: '22:00' },
     rules: ['린넨류 정리정돈 및 오염 린넨 분리수거', '실습 후 침상 원위치'],
@@ -74,7 +114,7 @@ export const INITIAL_LABS: LabRoom[] = [
     specs: '병원 OCS/EMR 의무기록 및 원무행정 전산 실습실 35석',
     primaryEquipments: ['병원 행정 전산 PC 35석', '의무기록 스캐너', '원무 수납 모의 키오스크'],
     softwares: ['의료정보시스템(HIS/EMR)', '질병 및 수술분류(KCD) 조회 시스템', '원무수납 툴'],
-    manager: '신승혜 선생님 / 박지영 선생님 / 박예빈 선생님',
+    manager: '김병석 선생님',
     contact: '02-880-2010 (내선 201)',
     operatingHours: { open: '08:00', close: '22:00' },
     rules: ['가상 환자 개인정보 보호 모의 실습 규정 준수', '프로그램 비정상 종료 금지'],
@@ -779,56 +819,5 @@ export const INITIAL_CLASSES: RegularClass[] = [
 ];
 
 export function getInitialSampleReservations(): Reservation[] {
-  const today = new Date();
-  const todayStr = formatDateToYYYYMMDD(today);
-  const tomorrow = new Date(today);
-  tomorrow.setDate(today.getDate() + 1);
-  const tomorrowStr = formatDateToYYYYMMDD(tomorrow);
-
-  return [
-    {
-      id: 'res-202601',
-      labId: 'lab-103',
-      date: todayStr,
-      startTime: '10:50',
-      endTime: '11:40',
-      applicantName: '김민준',
-      purpose: '간호 술기 경진대회 및 국가고시 대비 개별 핵심술기 연습',
-      status: 'confirmed',
-      createdAt: '2026-08-18 14:30'
-    },
-    {
-      id: 'res-202602',
-      labId: 'lab-201',
-      date: todayStr,
-      startTime: '15:45',
-      endTime: '16:35',
-      applicantName: '이서연',
-      purpose: '병원 OCS 의무기록 차팅 및 원무 전산 자율실습',
-      status: 'confirmed',
-      createdAt: '2026-08-18 16:10'
-    },
-    {
-      id: 'res-202603',
-      labId: 'lab-library',
-      date: todayStr,
-      startTime: '13:40',
-      endTime: '15:30',
-      applicantName: '정은우',
-      purpose: '국가고시 스터디 그룹 자율 열람 및 토론 학습',
-      status: 'confirmed',
-      createdAt: '2026-08-19 09:20'
-    },
-    {
-      id: 'res-202604',
-      labId: 'lab-auditorium',
-      date: tomorrowStr,
-      startTime: '15:45',
-      endTime: '16:35',
-      applicantName: '최유진',
-      purpose: '전공 동아리 학술제 및 시연회 사전 리허설',
-      status: 'confirmed',
-      createdAt: '2026-08-19 11:20'
-    }
-  ];
+  return [];
 }
