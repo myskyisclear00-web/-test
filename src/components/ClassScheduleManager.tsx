@@ -88,7 +88,7 @@ export const ClassScheduleManager: React.FC<ClassScheduleManagerProps> = ({
       dayOfWeek: newDayOfWeek,
       startTime: newStartTime,
       endTime: newEndTime,
-      semester: '2026-1학기',
+      semester: '2026-2학기',
       studentCount: newStudentCount,
       note: newNote.trim() || undefined
     };
@@ -112,7 +112,7 @@ export const ClassScheduleManager: React.FC<ClassScheduleManagerProps> = ({
               <BookOpen className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-slate-900">2026학년도 1학기 정규 실습 강의 시간표 관리</h2>
+              <h2 className="text-lg font-bold text-slate-900">2026학년도 2학기 정규 실습 강의 시간표 관리</h2>
               <p className="text-xs text-slate-500">
                 정규 수업으로 등록된 시간대는 학생 예약 시스템에서 자동으로 예약 불가 처리(차단)됩니다.
               </p>

@@ -35,7 +35,7 @@ export interface RegularClass {
   startTime: string;    // "08:50"
   endTime: string;      // "09:40"
   period?: number;      // 1..7
-  semester: string;     // "2026-1학기"
+  semester: string;     // "2026-2학기"
   studentCount: number;
   note?: string;
   color?: string;

@@ -11,7 +11,7 @@ import { ReservationModal } from './components/ReservationModal';
 import { DetailModal } from './components/DetailModal';
 import { CheckCircle2, AlertCircle, Building2 } from 'lucide-react';
 
-const LOCAL_STORAGE_CLASSES_KEY = 'univ_lab_classes_v4';
+const LOCAL_STORAGE_CLASSES_KEY = 'univ_lab_classes_v5';
 const LOCAL_STORAGE_RESERVATIONS_KEY = 'univ_lab_reservations_v4';
 
 export default function App() {

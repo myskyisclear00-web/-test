@@ -378,7 +378,7 @@ function createClass(
     period,
     startTime,
     endTime,
-    semester: '2026-1학기',
+    semester: '2026-2학기',
     studentCount: 30
   };
 }
